@@ -1752,3 +1752,87 @@ def compute_metrics(results: list) -> dict:
 | B | 2,600 | 325 | 326 | 3,251 |
 | C | 6,184 | 773 | 774 | 7,731 |
 | **Total** | **11,725** | **1,466** | **1,468** | **14,659** |
+
+---
+
+## Task Difficulty Labeling
+
+Each task instance should be labeled with a difficulty level to enable stratified evaluation and analysis of model performance.
+
+### Difficulty Levels
+
+| Level | Label | Description |
+|-------|-------|-------------|
+| 1 | `easy` | Single-clause specs, no quantifiers, no loops, straightforward fixes |
+| 2 | `hard` | Multi-clause specs, quantifiers, loops/recursion, complex reasoning |
+
+### Difficulty Criteria by Task
+
+#### Task A (Code → Specs)
+
+| Factor | Easy | Hard |
+|--------|------|------|
+| **Spec clauses** | 1-2 clauses | 3+ clauses |
+| **Quantifiers** | None | `forall` / `exists` |
+| **Loops** | None | Has loops or recursion |
+
+#### Task B (Specs → Code)
+
+| Factor | Easy | Hard |
+|--------|------|------|
+| **Algorithm** | Direct computation, linear | Binary search, sorting, DP |
+| **Proof burden** | Auto-verified | Requires invariants or assertions |
+| **Control flow** | Sequential or single branch | Nested loops, recursion |
+
+#### Task C (Repair)
+
+| Factor | Easy | Hard |
+|--------|------|------|
+| **Mutation type** | Single removal (`ensures`, `requires`) | Multiple removals or operator mutations |
+| **Fix complexity** | Single location | Multiple locations or synthesizing invariants |
+
+### Difficulty Label Schema
+
+```json
+{
+  "id": "task_a_001",
+  "task": "A",
+  "difficulty": "easy",
+  "input": "...",
+  "output": "..."
+}
+```
+
+### Classification Functions
+
+```python
+def classify_task_a(code: str, specs: str) -> str:
+    """Task A: Code → Specs difficulty."""
+    has_quantifiers = "forall" in specs or "exists" in specs
+    has_loops = "while" in code or "for " in code
+    num_clauses = specs.count("ensures") + specs.count("requires")
+
+    if has_quantifiers or has_loops or num_clauses >= 3:
+        return "hard"
+    return "easy"
+
+def classify_task_b(signature: str, specs: str) -> str:
+    """Task B: Specs → Code difficulty."""
+    has_quantifiers = "forall" in specs or "exists" in specs
+    needs_invariant = "invariant" in specs or has_quantifiers
+    complex_algo = any(kw in signature.lower() for kw in ["sort", "binary", "search", "recursive"])
+
+    if has_quantifiers or needs_invariant or complex_algo:
+        return "hard"
+    return "easy"
+
+def classify_task_c(mutation_type: str, original_specs: str) -> str:
+    """Task C: Repair difficulty."""
+    hard_mutations = ["mutate_constant", "mutate_operator", "mutate_bound", "partial_remove"]
+    has_quantifiers = "forall" in original_specs or "exists" in original_specs
+    has_invariant = "invariant" in original_specs
+
+    if mutation_type in hard_mutations or has_quantifiers or has_invariant:
+        return "hard"
+    return "easy"
+```
